@@ -647,6 +647,7 @@ class CardGenerator:
 
     def generate_all(self, report_data: dict, charts: dict, output_dir: str) -> list:
         """依次生成全部6张卡片，返回路径列表"""
+        Path(output_dir).mkdir(parents=True, exist_ok=True)
         paths = []
         paths.append(self.generate_cover(report_data, output_dir))
         paths.append(self.generate_market(report_data, charts, output_dir))
