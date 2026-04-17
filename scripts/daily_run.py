@@ -21,7 +21,7 @@ def run_daily(date_str: str = None):
     print("=" * 60)
 
     # === 阶段1: 数据获取 ===
-    print("\n【阶段1/5】获取市场数据...")
+    print("\n【阶段1/6】获取市场数据...")
     from src.fetcher.market_data import fetch_all_market_data
     from src.fetcher.stock_data import fetch_all_stock_data
 
@@ -29,7 +29,7 @@ def run_daily(date_str: str = None):
     stock_data = fetch_all_stock_data()
 
     # === 阶段2: 分析计算 ===
-    print("\n【阶段2/5】分析计算...")
+    print("\n【阶段2/6】分析计算...")
     from src.analyzer.market_analyzer import analyze_market_trend, analyze_market_sentiment
     from src.analyzer.sector_analyzer import analyze_hot_sectors
     from src.analyzer.strategy import generate_signals
@@ -51,7 +51,7 @@ def run_daily(date_str: str = None):
     print(f"  板块: {sector_industry.get('summary', '?')}")
 
     # === 阶段3: 持仓更新 ===
-    print("\n【阶段3/5】更新持仓...")
+    print("\n【阶段3/6】更新持仓...")
     from src.portfolio.manager import get_account_summary
     from src.portfolio.tracker import record_daily_nav, get_nav_history
 
@@ -98,14 +98,14 @@ def run_daily(date_str: str = None):
     }
 
     # === 阶段4: 生成图表 ===
-    print("\n【阶段4/5】生成图表...")
+    print("\n【阶段4/6】生成图表...")
     from src.reporter.chart_generator import generate_all_charts
 
     charts = generate_all_charts(market_data, analysis, nav_history, date_str)
     print(f"  生成了 {len(charts)} 张图表")
 
     # === 阶段5: 生成报告 ===
-    print("\n【阶段5/5】生成报告...")
+    print("\n【阶段5/6】生成报告...")
     from src.reporter.markdown_report import generate_daily_report, generate_xhs_text
 
     # AI日记占位（正式使用时由Claude生成）
@@ -122,6 +122,75 @@ def run_daily(date_str: str = None):
     with open(report_dir / "xhs_slides.json", "w", encoding="utf-8") as f:
         json.dump(xhs_slides, f, ensure_ascii=False, indent=2)
 
+    # === 阶段6: 生成贴图 ===
+    print("\n【阶段6/6】生成贴图...")
+    from src.reporter.card_generator import CardGenerator
+
+    cards_dir = report_dir / "cards"
+    card_gen = CardGenerator()
+
+    # 计算今日盈亏（需要昨日数据对比）
+    recent_nav = get_nav_history(1, 2) if DB_PATH.exists() else []
+    if len(recent_nav) >= 2:
+        daily_return = recent_nav[-1]["total_return"] - recent_nav[-2]["total_return"]
+        daily_return_pct = daily_return / max(real.get("initial_capital", 100), 1) * 100
+    else:
+        daily_return = real.get("total_return", 0)
+        daily_return_pct = real.get("total_return_pct", 0)
+
+    weekdays = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+
+    card_data = {
+        "date_str": date_str,
+        "day_number": get_day_number(),
+        "weekday": weekdays[datetime.strptime(date_str, "%Y-%m-%d").weekday()],
+        "daily_return": daily_return,
+        "daily_return_pct": daily_return_pct,
+        "total_return_pct": real.get("total_return_pct", 0),
+        "total_assets": real.get("total_assets", 100),
+        "index_realtime": market_data.get("index_realtime", {}),
+        "sentiment": sentiment,
+        "market_trend": market_trend,
+        "sector_top_inflow": [
+            {"name": s["name"], "flow": s.get("net_flow_display", ""), "change": s.get("change_pct", 0)}
+            for s in sector_industry.get("top_inflow", [])[:5]
+        ],
+        "sector_top_outflow": [
+            {"name": s["name"], "flow": s.get("net_flow_display", ""), "change": s.get("change_pct", 0)}
+            for s in sector_industry.get("top_outflow", [])[:5]
+        ],
+        "portfolio_real": {
+            "cash": real.get("cash", 0),
+            "total_assets": real.get("total_assets", 100),
+            "total_return": real.get("total_return", 0),
+            "total_return_pct": real.get("total_return_pct", 0),
+            "positions": [
+                {"name": p["name"], "code": p["code"], "qty": p["quantity"],
+                 "cost": p["avg_cost"], "price": p["current_price"],
+                 "pnl_pct": round((p["current_price"] - p["avg_cost"]) / p["avg_cost"] * 100, 2) if p["avg_cost"] else 0}
+                for p in real.get("positions", [])
+            ],
+        },
+        "trades_today": [],
+        "strategy": {
+            "view": strategy.get("overall_view", "观望"),
+            "confidence": strategy.get("confidence", 50),
+            "suggestions": strategy.get("suggestions", []),
+        },
+        "ai_diary": ai_diary,
+    }
+
+    # 获取今日交易记录
+    if DB_PATH.exists():
+        from src.portfolio.manager import get_trade_history
+        all_trades = get_trade_history(1, 1)
+        card_data["trades_today"] = [
+            t for t in all_trades if t.get("trade_date") == date_str
+        ]
+
+    card_paths = card_gen.generate_all(card_data, charts, str(cards_dir))
+    print(f"  生成了 {len(card_paths)} 张贴图")
+
     # === 完成 ===
     report_path = report_dir / "daily_report.md"
     print("\n" + "=" * 60)
@@ -131,10 +200,12 @@ def run_daily(date_str: str = None):
     print(f"  图表: {report_dir / 'charts'}")
     print(f"  小红书: {report_dir / 'xhs_slides.json'}")
     print()
-    print("  后续操作:")
-    print("  1. 审核日报内容: 用编辑器打开 daily_report.md")
-    print("  2. 发布公众号: 通过 Claude Code 调用 baoyu-post-to-wechat")
-    print("  3. 发布小红书: 通过 Claude Code 调用 baoyu-xhs-images")
+    print(f"  ✅ 贴图已生成，共{len(card_paths)}张:")
+    print(f"     {cards_dir}/")
+    for cp in card_paths:
+        print(f"     - {Path(cp).name}")
+    print()
+    print("  👉 直接复制图片发小红书+公众号即可")
     print("=" * 60)
 
     # 导出结构化摘要（供Claude写深度分析用）
@@ -209,6 +280,7 @@ def run_daily(date_str: str = None):
         "xhs_slides": xhs_slides,
         "analysis": analysis,
         "portfolio": portfolio,
+        "card_paths": card_paths,
     }
 
 
