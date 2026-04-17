@@ -86,6 +86,30 @@ CHART = {
     },
 }
 
+# 贴图配置
+CARD = {
+    "width": 1080,
+    "height": 1440,
+    "fonts": {
+        "regular": "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "bold": "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+        "black": "/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc",
+        "font_index": 2,  # SC(简体中文)在TTC中的索引
+    },
+    "colors": {
+        "bg_start": (15, 12, 41),       # #0f0c29
+        "bg_mid": (48, 43, 99),         # #302b63
+        "bg_end": (36, 36, 62),         # #24243e
+        "text": (255, 255, 255),        # 白色
+        "text_dim": (160, 160, 180),    # 灰色
+        "gold": (255, 212, 59),         # #ffd43b 金色标题
+        "up": (255, 107, 107),          # #ff6b6b 涨/赚
+        "down": (81, 207, 102),         # #51cf66 跌/亏
+        "card_bg": (255, 255, 255, 20), # 半透明白色卡片底
+    },
+    "watermark": "AI炒股日记 · 仅供娱乐 非投资建议",
+}
+
 # 报告天数（第几天，从数据库的第一条记录算起）
 def get_day_number():
     """获取当前是第几天"""
